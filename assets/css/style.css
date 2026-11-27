@@ -804,3 +804,168 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   .dock svg { width: 1.15rem; height: 1.15rem; }
   body { padding-bottom: 5.25rem; }
 }
+
+/* =====================================================================
+   Motion and polish pass (2026-11-28).
+   Thesis: the two 3D objects are the authored moments. Everything else
+   is feedback or continuity, and every animation starts from a state
+   that is already readable.
+   ===================================================================== */
+:root { --ease-out: cubic-bezier(.16, 1, .3, 1); }
+
+/* Page to page: a short cross-fade, the header holds still */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .site-header { view-transition-name: site-header; }
+  ::view-transition-old(root) { animation-duration: .18s; }
+  ::view-transition-new(root) { animation-duration: .32s; }
+}
+
+/* Header hairline appears once the page has moved under it */
+.site-header { transition: border-color .25s ease, box-shadow .25s ease; }
+.site-header.is-scrolled { border-bottom-color: var(--rule); }
+
+/* Desktop nav: the underline draws from the left */
+@media (min-width: 960px) {
+  .site-nav li:not(.nav-cta):not(.lang-switch) a { position: relative; }
+  .site-nav li:not(.nav-cta):not(.lang-switch) a::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: .2rem; height: 1px; background: var(--accent);
+    transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease-out);
+  }
+  .site-nav li:not(.nav-cta):not(.lang-switch) a:hover::after,
+  .site-nav li:not(.nav-cta):not(.lang-switch) a[aria-current="page"]::after { transform: scaleX(1); }
+  .site-nav a[aria-current="page"] { box-shadow: none; }
+}
+
+/* ---------- Hero: composition ---------- */
+.hx h1 { text-wrap: balance; }
+@media (min-width: 1000px) {
+  .hx-card { grid-template-columns: minmax(0, 12fr) minmax(0, 11fr); min-height: min(calc(100svh - 7rem), 820px); }
+  .hx h1 { font-size: clamp(2.8rem, .7rem + 3.4vw, 4.3rem); max-width: 15ch; }
+  .hx-typed { max-width: none; min-height: 2.3em; }
+  .hx-lede { max-width: 46ch; }
+  .phones { justify-content: flex-start; padding-left: .5rem; }
+  .phone { width: clamp(176px, 15.5vw, 236px); }
+  .phone--side { width: clamp(146px, 12.5vw, 190px); }
+  .phone--main { margin-bottom: 3.5rem; }
+  .phone--side:last-child { margin-right: 0; }
+}
+
+/* ---------- Hero: the phones play the working week once ---------- */
+.ph-typing { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] .ph-cal li { animation: ph-in .55s var(--ease-out) both; }
+  [data-enter] .ph-cal li:nth-child(1) { animation-delay: 1s; }
+  [data-enter] .ph-cal li:nth-child(2) { animation-delay: 1.16s; }
+  [data-enter] .ph-cal li:nth-child(3) { animation-delay: 1.32s; }
+  [data-enter] .ph-cal li:nth-child(4) { animation-delay: 1.48s; }
+  [data-enter] .ph-bubble--in { animation: ph-in .5s var(--ease-out) 1.1s both; transform-origin: left bottom; }
+  [data-enter] .ph-reply { display: grid; }
+  [data-enter] .ph-reply > * { grid-area: 1 / 1; }
+  [data-enter] .ph-typing {
+    display: flex; gap: 4px; align-self: end; justify-self: end; padding: .6rem .7rem; border-radius: 14px;
+    background: var(--accent-tint); animation: ph-typing 1.5s ease 1.7s both;
+  }
+  [data-enter] .ph-typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: ph-dot .6s ease-in-out 1.7s 3 alternate; }
+  [data-enter] .ph-typing i:nth-child(2) { animation-delay: 1.82s; }
+  [data-enter] .ph-typing i:nth-child(3) { animation-delay: 1.94s; }
+  [data-enter] .ph-bubble--out { animation: ph-in .55s var(--ease-out) 3.1s both; transform-origin: right bottom; justify-self: end; }
+  [data-enter] .ph-note { animation: hx-enter .6s var(--ease-out) 3.6s both; }
+  [data-enter] .ph-bar { transform-origin: bottom; animation: ph-grow .8s var(--ease-out) both; }
+  [data-enter] .ph-bar--0 { animation-delay: 1.2s; } [data-enter] .ph-bar--1 { animation-delay: 1.27s; }
+  [data-enter] .ph-bar--2 { animation-delay: 1.34s; } [data-enter] .ph-bar--3 { animation-delay: 1.41s; }
+  [data-enter] .ph-bar--4 { animation-delay: 1.48s; } [data-enter] .ph-bar--5 { animation-delay: 1.55s; }
+  [data-enter] .ph-bar--6 { animation-delay: 1.62s; }
+  [data-enter] .ph-rows li { animation: ph-in .5s var(--ease-out) both; }
+  [data-enter] .ph-rows li:nth-child(1) { animation-delay: 1.9s; }
+  [data-enter] .ph-rows li:nth-child(2) { animation-delay: 2.02s; }
+  [data-enter] .ph-rows li:nth-child(3) { animation-delay: 2.14s; }
+}
+@keyframes ph-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+@keyframes ph-grow { from { transform: scaleY(0); } }
+@keyframes ph-typing { 0% { opacity: 0; transform: translateY(6px); } 14% { opacity: 1; transform: none; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ph-dot { to { transform: translateY(-3px); opacity: .45; } }
+
+/* ---------- Comparison: the Maison list is confirmed line by line, once ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-card--dark.will-play .cmp-list li { opacity: .38; transition: opacity .5s ease; }
+  .cmp-card--dark.will-play .cmp-list li::before { clip-path: inset(0 100% 0 0); transition: clip-path .45s var(--ease-out); }
+  .cmp-card--dark.is-seen .cmp-list li { opacity: 1; }
+  .cmp-card--dark.is-seen .cmp-list li::before { clip-path: inset(-2px); }
+  .cmp-card--dark.is-seen .cmp-list li:nth-child(2), .cmp-card--dark.is-seen .cmp-list li:nth-child(2)::before { transition-delay: .14s; }
+  .cmp-card--dark.is-seen .cmp-list li:nth-child(3), .cmp-card--dark.is-seen .cmp-list li:nth-child(3)::before { transition-delay: .28s; }
+  .cmp-card--dark.is-seen .cmp-list li:nth-child(4), .cmp-card--dark.is-seen .cmp-list li:nth-child(4)::before { transition-delay: .42s; }
+}
+
+/* ---------- 3D objects: a floor to stand on ---------- */
+.obj3d::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: 7%; height: 7%; z-index: -1;
+  background: radial-gradient(closest-side, var(--shadow-strong), transparent 78%); filter: blur(10px); opacity: 0; transition: opacity .6s ease;
+}
+.obj3d.is-drawn::after { opacity: .9; }
+.obj3d { isolation: isolate; }
+.pin--dark .obj3d::after {
+  left: 5%; right: 5%; top: 12%; bottom: 0; height: auto;
+  background: radial-gradient(closest-side, var(--accent-glow), transparent 72%); filter: blur(30px);
+}
+.pin--dark .obj3d.is-drawn::after { opacity: calc(.15 + var(--pin-p, 1) * .75); transition: none; }
+
+/* ---------- Pinned services: the object gets the stage ---------- */
+@media (min-width: 900px) {
+  .pin--svc.is-pinned .pin__head { grid-row: 1; grid-column: 1; position: relative; z-index: 1; justify-self: start; }
+  .pin--svc.is-pinned .obj3d { grid-row: 1 / span 2; grid-column: 1; justify-self: center; align-self: center; height: min(100%, 680px); }
+}
+/* the active service is written in, not faded in */
+@media (prefers-reduced-motion: no-preference) {
+  .pin.is-pinned .pin-step:not(.pin-step--line) { transform: none; transition: opacity .2s ease, visibility 0s linear .2s; }
+  .pin.is-pinned .pin-step:not(.pin-step--line).is-active { transition: opacity .2s ease .12s; }
+  .pin.is-pinned .pin-step:not(.pin-step--line).is-active > * { animation: step-in .75s var(--ease-out) .1s both; }
+  .pin.is-pinned .pin-step:not(.pin-step--line).is-active > :nth-child(2) { animation-delay: .18s; }
+  .pin.is-pinned .pin-step:not(.pin-step--line).is-active > :nth-child(3) { animation-delay: .26s; }
+}
+@keyframes step-in { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(.7em); filter: blur(6px); } to { clip-path: inset(-.3em -1em); } }
+.pin__bar span::after { transition: transform .12s linear; }
+
+/* ---------- Pinned process: a step opens instead of jumping ---------- */
+.pin-step__body { display: grid; grid-template-rows: 1fr; }
+.pin-step__body > p { min-height: 0; overflow: hidden; }
+.pin.is-pinned .pin-step--line p { display: block; }
+.pin.is-pinned .pin-step--line .pin-step__body { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .55s var(--ease-out), opacity .3s ease; }
+.pin.is-pinned .pin-step--line.is-active .pin-step__body { grid-template-rows: 1fr; opacity: 1; transition-delay: 0s, .12s; }
+.pin.is-pinned .pin-step--line { transition: opacity .4s ease; }
+.pin-step__num { transition: background-color .4s ease, color .4s ease, border-color .4s ease, transform .5s var(--ease-out); }
+.pin.is-pinned .pin-step--line.is-active .pin-step__num { transform: scale(1.08); }
+
+/* ---------- Cards: the card stays put under the pointer, its surface lifts ---------- */
+.post-card a:hover { transform: none; }
+.post-card:hover a { transform: translateY(-3px); border-color: var(--rule-strong); box-shadow: 0 30px 44px -30px var(--shadow-strong); }
+.post-card .link-arrow::after { transition: transform .35s var(--ease-out); }
+.post-card:hover .link-arrow::after { transform: translateX(5px); }
+.btn--primary { box-shadow: 0 10px 20px -14px var(--accent-deep); }
+.btn--primary:hover { box-shadow: 0 16px 26px -14px var(--accent-deep); }
+
+/* ---------- FAQ: an answer opens at reading speed ---------- */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .faq details { interpolate-size: allow-keywords; }
+    .faq details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size .45s var(--ease-out), opacity .3s ease, content-visibility .45s allow-discrete; }
+    .faq details[open]::details-content { block-size: auto; opacity: 1; }
+  }
+}
+
+/* ---------- Small things that were off ---------- */
+.glb__art { max-width: 660px; }
+.section--deep { background: var(--ivory-deep); }
+.commitments__kvk { color: var(--ink-muted); }
+::selection { background: var(--accent); color: var(--on-accent); }
+
+/* Phones: the arch keeps its room in the pinned process */
+@media (max-width: 899px) {
+  .pin--dark.is-pinned .pin__head p { display: none; }
+  .pin--dark.is-pinned .pin__head h2 { margin: 0; }
+  .pin.is-pinned .pin-step--line { padding: .28rem 0; }
+  .pin.is-pinned .pin-step--line h3 { font-size: 1.08rem; }
+  .pin.is-pinned.pin--dark .pin__inner { gap: .75rem; }
+  .pin.is-pinned.pin--dark .obj3d { min-height: 30svh; justify-self: center; }
+  .hx-foot .btn { flex: 1 1 auto; }
+}

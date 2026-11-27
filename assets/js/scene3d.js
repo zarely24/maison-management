@@ -40,6 +40,7 @@
     "  t=max(t,-p.y);",
     "  float a=atan(max(p.y,0.),abs(p.x));",
     "  t=max(t,(a-amax)*length(p.xy));",
+    "  t=min(t,length(vec3(abs(p.x)-R*cos(amax),p.y-R*sin(amax),p.z))-r);",
     "  if(prog<.43)t=1e3;",
     "  return min(pil,t);",
     "}",
@@ -122,22 +123,26 @@
     var dark = canvas.hasAttribute("data-dark") ? 1 : 0;
     var mode = canvas.getAttribute("data-3d") === "arch" ? 1 : 0;
     var state = { a: +(canvas.getAttribute("data-shape") || 0), b: 0, mix: 0, rot: -0.5, tilt: 0.18, prog: 1 };
-    var target = { rot: state.rot };
+    var target = { rot: state.rot, tilt: state.tilt };
+    var lean = { x: 0, y: 0, tx: 0, ty: 0 };
     var accent = cssColor("--accent", [0.43, 0.12, 0.14]);
     var ground = cssColor(dark ? "--ink" : "--ivory", [0.97, 0.96, 0.95]);
     var visible = false, dirty = true, raf = 0;
 
     function size() {
       var r = canvas.getBoundingClientRect();
-      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      var base = window.devicePixelRatio || 1;
+      var dpr = window.innerWidth < 700 ? Math.min(base, 1.75) : Math.min(2, Math.max(1.6, base * 1.4));
       var w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
     }
     function draw() {
       raf = 0;
       if (!visible) return;
-      state.rot += (target.rot - state.rot) * (reduce ? 1 : 0.12);
-      if (Math.abs(target.rot - state.rot) > 0.0005) { dirty = true; raf = requestAnimationFrame(draw); }
+      var k = reduce ? 1 : 0.1;
+      state.rot += (target.rot - state.rot) * k;
+      lean.x += (lean.tx - lean.x) * 0.08; lean.y += (lean.ty - lean.y) * 0.08;
+      if (Math.abs(target.rot - state.rot) > 0.0005 || Math.abs(lean.tx - lean.x) > 0.0005 || Math.abs(lean.ty - lean.y) > 0.0005) { dirty = true; raf = requestAnimationFrame(draw); }
       if (!dirty) return;
       dirty = false;
       size();
@@ -145,7 +150,7 @@
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(u.uRes, canvas.width, canvas.height);
       gl.uniform1f(u.uA, state.a); gl.uniform1f(u.uB, state.b); gl.uniform1f(u.uMix, state.mix);
-      gl.uniform1f(u.uRot, state.rot); gl.uniform1f(u.uTilt, state.tilt);
+      gl.uniform1f(u.uRot, state.rot + lean.x); gl.uniform1f(u.uTilt, state.tilt + lean.y);
       gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uProg, state.prog); gl.uniform1f(u.uDark, dark);
       gl.uniform3fv(u.uAccent, accent); gl.uniform3fv(u.uGround, ground);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -154,6 +159,16 @@
     function kick() { dirty = true; if (!raf) raf = requestAnimationFrame(draw); }
     new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) kick(); }, { rootMargin: "100px" }).observe(canvas);
     window.addEventListener("resize", kick, { passive: true });
+    if (!reduce && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      var zone = canvas.closest("[data-pin]") || host;
+      zone.addEventListener("pointermove", function (e) {
+        var r = canvas.getBoundingClientRect();
+        lean.tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2))) * 0.38;
+        lean.ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2))) * 0.16;
+        kick();
+      }, { passive: true });
+      zone.addEventListener("pointerleave", function () { lean.tx = 0; lean.ty = 0; kick(); });
+    }
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); host.classList.add("is-still"); });
     return {
       morph: function (a, b, m, rot) { state.a = a; state.b = b; state.mix = m; target.rot = rot; kick(); },
@@ -179,6 +194,7 @@
         last = i;
       }
       bar.forEach(function (b, k) { b.style.setProperty("--fill", Math.min(1, Math.max(0, f - k))); });
+      section.style.setProperty("--pin-p", p.toFixed(3));
       onProgress(p, f, i, n);
     }
     window.addEventListener("scroll", update, { passive: true });
@@ -203,10 +219,10 @@
       var kind = canvas ? canvas.getAttribute("data-3d") : "";
       pinned(section, function (p, f, i, n) {
         if (!scene) return;
-        if (kind === "arch") { scene.build(Math.min(1, p * 1.08), -0.55 + p * 0.9); return; }
+        if (kind === "arch") { scene.build(Math.min(1, p * 1.08), -0.7 + p * 1.05); return; }
         var local = f - i, m = i < n - 1 ? Math.min(1, Math.max(0, (local - 0.62) / 0.38)) : 0;
         m = m * m * (3 - 2 * m);
-        scene.morph(i, Math.min(n - 1, i + 1), m, -0.6 + p * 4.2);
+        scene.morph(i, Math.min(n - 1, i + 1), m, -0.52 - (i + m) * 6.2832 + Math.sin(local * 3.1416) * 0.12);
       });
     });
   }
@@ -218,14 +234,38 @@
     if (!c2) return;
     var ink = getComputedStyle(doc.documentElement).getPropertyValue("--ink").trim() || "#1a1714";
     var accent = getComputedStyle(doc.documentElement).getPropertyValue("--accent").trim() || "#6e1f24";
-    var N = 1500, pts = [];
+    // Coarse outlines (lon, lat) of the land a visitor sees from Europe. Dots on land are drawn in ink, sea stays faint.
+    var LAND = [
+      [-9,37,-9,43,-1.5,43.5,-4.5,48.5,2,51,4,53.5,8.5,54,8.5,57,10.5,57.5,10,54.5,14,54.5,19,54.5,21,57,24,59.5,30,60,40,66,60,68,60,55,50,46,40,47,37,45,33,46,29,45,28,41,24,40.5,23,38,22,37,20,40,19,42,14,45.5,12.5,44,16,41.5,18.5,40,16,38,15.5,40,12,42.5,9,44.5,3,43.3,0,40,-0.5,38,-2,36.7,-5.5,36],
+      [5,58.5,5,62,12,66,15,69,25,71,30,70,31,62,28,60.5,23,60,21,60.5,21,63,24,65.5,21,65,17,61,18.5,59.5,16.5,56.5,13,55.5,11,59],
+      [-5.5,50,-3,51.5,-5,53.5,-3,55,-5.5,56,-6,58,-3,58.7,-2,57,0,53,1.7,52.7,1,51,-1,50.7],
+      [-10,52,-9.5,54.5,-7,55.2,-6,54,-6.2,52.2],
+      [-24,65,-22,66.4,-15,66.3,-13.5,65,-18,63.4,-22,63.8],
+      [-17,21,-17,14.5,-13,9,-8,4.5,4,6,9,4,9,-1,13,-6,12,-17,15,-27,18,-34.5,26,-34,33,-27,35,-24,40,-15,39,-5,42,-1,51,11.5,43,11.5,39,16,35,24,32.5,30,32,31.5,25,32,20,31,10,33.5,10,37,-1,35.5,-6,35.5,-10,31],
+      [28,41,27,37,36,36.5,35.5,33,34.5,31,35,28,43,13,52,16.5,59,22.5,56,26,50,30,57,25.5,67,25,72,21,77,8,80,15,88,22,92,21,98,8,104,1.5,109,12,109,21,122,30,122,40,130,42,141,52,160,60,179,66,179,70,100,77,60,68,60,55,50,46,40,47,41,41],
+      [-45,60,-53,66,-58,75,-70,77,-60,82,-30,83,-18,80,-20,72,-35,66],
+      [-80,25.5,-81,31,-75,35.5,-70,42,-66,45,-60,46,-65,49,-56,52,-62,58,-78,62,-95,68,-125,70,-165,66,-165,60,-150,60,-130,55,-124,47,-124,40,-117,32.5,-105,20,-97,16,-97,26,-90,30,-84,30,-82,27],
+      [-80,9,-72,12,-60,8.5,-50,0,-35,-6,-39,-17,-48,-27,-57,-37,-66,-45,-70,-54,-75,-50,-72,-30,-70,-18,-81,-5]
+    ];
+    function onLand(lon, lat) {
+      for (var g = 0; g < LAND.length; g++) {
+        var P = LAND[g], inside = false;
+        for (var a = 0, b = P.length - 2; a < P.length; b = a, a += 2) {
+          if ((P[a + 1] > lat) !== (P[b + 1] > lat) && lon < (P[b] - P[a]) * (lat - P[a + 1]) / (P[b + 1] - P[a + 1]) + P[a]) inside = !inside;
+        }
+        if (inside) return true;
+      }
+      return false;
+    }
+    var N = 5200, pts = [];
     for (var k = 0; k < N; k++) {
       var y = 1 - (k + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), th = k * 2.39996;
-      pts.push([Math.cos(th) * rr, y, Math.sin(th) * rr]);
+      var px = Math.cos(th) * rr, pz = Math.sin(th) * rr;
+      pts.push([px, y, pz, onLand(Math.atan2(px, pz) * 57.29578, Math.asin(y) * 57.29578)]);
     }
     function ll(lat, lon) { var a = lat * Math.PI / 180, b = lon * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; }
     var marks = [ll(52.37, 4.9), ll(51.92, 4.48), ll(52.09, 5.12), ll(51.22, 4.4), ll(51.05, 3.72), ll(53.22, 6.57), ll(51.44, 5.48)];
-    var restLon = -5 * Math.PI / 180, lon = reduce ? restLon : restLon + 2.4, tilt = 0.62;
+    var restLon = -12 * Math.PI / 180, lon = reduce ? restLon : restLon + 2.4, tilt = 0.72;
     var start = 0, dur = 3200, t0 = 0;
     function draw(now) {
       var dpr = Math.min(window.devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect();
@@ -241,8 +281,10 @@
       c2.fillStyle = ink;
       for (var i = 0; i < N; i++) {
         var q = proj(pts[i]);
-        c2.globalAlpha = q[2] > 0 ? 0.18 + q[2] * 0.5 : 0.05;
-        c2.beginPath(); c2.arc(q[0], q[1], (q[2] > 0 ? 1.5 : 1) * dpr, 0, 6.283); c2.fill();
+        if (q[2] <= 0) continue;
+        var land = pts[i][3];
+        c2.globalAlpha = land ? 0.3 + q[2] * 0.6 : 0.07 + q[2] * 0.07;
+        c2.beginPath(); c2.arc(q[0], q[1], (land ? 1.5 : 0.9) * dpr * (0.6 + q[2] * 0.4), 0, 6.283); c2.fill();
       }
       var pulse = reduce ? 0 : Math.max(0, 1 - ((now - t0) % 1800) / 1800);
       var rounds = reduce ? 0 : Math.floor((now - t0) / 1800);
@@ -298,6 +340,21 @@
     initScenes();
     doc.querySelectorAll("[data-globe]").forEach(initGlobe);
     doc.querySelectorAll("[data-type]").forEach(initType);
+
+    // The header draws its hairline once the page has moved under it.
+    var header = doc.querySelector(".site-header");
+    if (header) {
+      var onScroll = function () { header.classList.toggle("is-scrolled", window.scrollY > 8); };
+      onScroll(); window.addEventListener("scroll", onScroll, { passive: true });
+    }
+    // One-time "seen" flag for the few blocks whose content plays once (never hides content without it).
+    var seen = doc.querySelectorAll("[data-seen]");
+    if (seen.length && "IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-seen"); io.unobserve(e.target); } });
+      }, { threshold: 0.4 });
+      seen.forEach(function (el) { if (!reduce) el.classList.add("will-play"); io.observe(el); });
+    }
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })();
